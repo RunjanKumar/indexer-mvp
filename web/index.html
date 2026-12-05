@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Index Checker</title>
+  <meta name="description" content="Check whether Google and Bing can index a link, and send pages of your own verified site to Bing and Yandex with IndexNow." />
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #1a1d21;
+      --muted: #5f6670;
+      --border: #dde1e6;
+      --accent: #2557d6;
+      --accent-text: #ffffff;
+      --ok: #157a3c;
+      --ok-bg: #e3f5e9;
+      --bad: #b42318;
+      --bad-bg: #fde8e6;
+      --warn: #9a5b00;
+      --warn-bg: #fdf1dc;
+      --err: #4b5563;
+      --err-bg: #eceef1;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #121417;
+        --card: #1b1e23;
+        --text: #e8eaed;
+        --muted: #9aa1ab;
+        --border: #2e333a;
+        --accent: #6b93ff;
+        --accent-text: #0d1117;
+        --ok: #5fd08a;
+        --ok-bg: #173323;
+        --bad: #ff8a7e;
+        --bad-bg: #3a1d1a;
+        --warn: #f2b65a;
+        --warn-bg: #3a2c14;
+        --err: #b8bfc8;
+        --err-bg: #2a2e34;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    main { max-width: 860px; margin: 0 auto; padding: 40px 20px 60px; }
+    h1 { margin: 0 0 4px; font-size: 28px; letter-spacing: -0.01em; }
+    h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 18px; }
+    .step {
+      display: inline-grid;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: var(--accent-text);
+      font-size: 14px;
+    }
+    .lead { margin: 0 0 24px; color: var(--muted); }
+    .hint { margin: -4px 0 14px; color: var(--muted); font-size: 14px; }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-top: 20px;
+    }
+    label { display: block; font-weight: 600; margin-bottom: 8px; }
+    textarea, input[type="text"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    textarea { min-height: 140px; resize: vertical; }
+    textarea:focus, input:focus, button:focus-visible, a:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .form-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+    .inline { display: flex; gap: 8px; }
+    .inline input { flex: 1; min-width: 0; }
+    #count { color: var(--muted); font-size: 14px; }
+    #count.over { color: var(--bad); font-weight: 600; }
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 18px;
+      background: var(--accent);
+      color: var(--accent-text);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button.secondary, .link-button {
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      font-size: 14px;
+    }
+    button.secondary:hover, .link-button:hover { border-color: var(--accent); }
+    button:disabled { opacity: 0.6; cursor: progress; }
+    .form-error { margin: 12px 0 0; color: var(--bad); }
+    code {
+      font: 13px ui-monospace, SFMono-Regular, Consolas, monospace;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1px 6px;
+      word-break: break-all;
+    }
+
+    #summary { margin: 24px 0 12px; color: var(--muted); }
+    #summary:empty { display: none; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left-width: 4px;
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 14px;
+    }
+    .card.ok { border-left-color: var(--ok); }
+    .card.bad { border-left-color: var(--bad); }
+    .card.warn { border-left-color: var(--warn); }
+    .card.err, .card.pending { border-left-color: var(--err); }
+    .card.pending { color: var(--muted); }
+    .card-head { display: flex; gap: 12px; align-items: flex-start; }
+    .pill {
+      flex: none;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .pill.ok { color: var(--ok); background: var(--ok-bg); }
+    .pill.bad { color: var(--bad); background: var(--bad-bg); }
+    .pill.warn { color: var(--warn); background: var(--warn-bg); }
+    .pill.err, .pill.pending { color: var(--err); background: var(--err-bg); }
+    .target { min-width: 0; }
+    .page-title { font-weight: 600; }
+    .page-url { color: var(--muted); font-size: 14px; word-break: break-all; }
+    .page-url a { color: inherit; }
+    .message { margin: 10px 0 0; }
+
+    .engines { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+    .engine { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+    .engine .name { font-weight: 600; min-width: 56px; }
+    .engine .state { font-size: 14px; font-weight: 600; }
+    .engine.ok .state { color: var(--ok); }
+    .engine.bad .state { color: var(--bad); }
+    .issues { flex-basis: 100%; margin: 2px 0 0 64px; padding-left: 18px; font-size: 14px; }
+    .warnings { margin: 12px 0 0; padding: 10px 12px 10px 30px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); font-size: 14px; }
+    .warnings li + li { margin-top: 4px; }
+
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+    .actions a {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--accent);
+      text-decoration: none;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+    }
+    .actions a:hover { border-color: var(--accent); }
+    .actions .submit { padding: 6px 12px; font-size: 14px; }
+    .submit-result { margin: 10px 0 0; padding: 8px 12px; border-radius: 8px; font-size: 14px; }
+    .submit-result.ok { color: var(--ok); background: var(--ok-bg); }
+    .submit-result.bad { color: var(--bad); background: var(--bad-bg); }
+
+    details { margin-top: 12px; font-size: 14px; }
+    summary { cursor: pointer; color: var(--muted); }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 10px 0 0; }
+    dt { color: var(--muted); }
+    dd { margin: 0; word-break: break-all; }
+
+    .key-steps { margin: 16px 0 0; padding-left: 20px; display: grid; gap: 10px; font-size: 15px; }
+    .key-steps a { color: var(--accent); word-break: break-all; }
+    .status { margin: 12px 0 0; padding: 8px 12px; border-radius: 8px; font-size: 14px; }
+    .status:empty { display: none; }
+    .status.ok { color: var(--ok); background: var(--ok-bg); }
+    .status.bad { color: var(--bad); background: var(--bad-bg); }
+    .verified { margin-top: 14px; font-size: 14px; color: var(--muted); }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 4px 6px 0 0;
+      padding: 2px 4px 2px 10px;
+      border-radius: 999px;
+      background: var(--ok-bg);
+      color: var(--ok);
+      font-weight: 600;
+    }
+    .chip button {
+      padding: 0 6px;
+      background: transparent;
+      color: inherit;
+      font-size: 16px;
+      line-height: 1.2;
+    }
+
+    .note { margin-top: 32px; font-size: 14px; color: var(--muted); }
+    .note p { margin: 0 0 8px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Index Checker</h1>
+    <p class="lead">Check whether Google and Bing can index a link, then send pages of your own verified site to Bing and Yandex.</p>
+
+    <section class="panel" aria-labelledby="step1">
+      <h2 id="step1"><span class="step">1</span> Check links</h2>
+      <form id="checkForm" novalidate>
+        <label for="urls">Links (one per line, up to 20)</label>
+        <textarea id="urls" placeholder="https://example.com/page&#10;https://example.com/another-page" spellcheck="false"></textarea>
+        <div class="form-row">
+          <span id="count">0 / 20 links</span>
+          <button id="checkBtn" type="submit">Check links</button>
+        </div>
+        <p id="checkError" class="form-error" role="alert" hidden></p>
+      </form>
+    </section>
+
+    <div id="summary" aria-live="polite"></div>
+    <section id="results"></section>
+
+    <section class="panel" id="verifyPanel" aria-labelledby="step2">
+      <h2 id="step2"><span class="step">2</span> Verify your domain</h2>
+      <p class="hint">To submit pages, prove the site is yours by uploading one small text file to its root.</p>
+      <form id="domainForm" novalidate>
+        <label for="host">Your domain</label>
+        <div class="inline">
+          <input id="host" type="text" placeholder="example.com" spellcheck="false" autocomplete="off" />
+          <button id="keyBtn" type="submit">Get key file</button>
+        </div>
+        <p id="domainError" class="form-error" role="alert" hidden></p>
+      </form>
+
+      <div id="keyBox" hidden>
+        <ol class="key-steps">
+          <li>Download the key file <code id="keyFileName"></code> <button id="downloadBtn" type="button" class="secondary">Download</button></li>
+          <li>Upload it to the root of your site so it opens at <a id="keyFileUrl" target="_blank" rel="noopener noreferrer"></a></li>
+          <li>The file must contain only this text: <code id="keyContent"></code></li>
+          <li><button id="verifyBtn" type="button">Verify</button></li>
+        </ol>
+        <p id="verifyStatus" class="status" role="status"></p>
+      </div>
+
+      <div id="verifiedBox" class="verified" hidden>Verified in this browser: <span id="verifiedList"></span></div>
+    </section>
+
+    <div class="note">
+      <p>"Indexable" means nothing on the page or the site stops search engines from indexing it. It does not mean the page is already in Google or Bing: use the "Check in Google" and "Check in Bing" buttons for that.</p>
+      <p>"Submit" sends the page to Bing, Yandex and other IndexNow search engines. It tells them the page exists; they still decide whether and when to index it. Google does not use IndexNow: for Google, submit a sitemap in Search Console (coming in the next phase).</p>
+    </div>
+  </main>
+
+  <script>
+    const MAX_URLS = 20;
+    const CONCURRENCY = 4;
+    const STORAGE_KEY = "indexChecker.verifiedHosts";
+    const $ = (id) => document.getElementById(id);
+
+    const state = {
+      results: [],          // one entry per checked link, in input order
+      submits: new Map(),   // finalUrl -> { pending } | { ok, message }
+      verified: new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]")),
+      key: null,            // last key-file info from /api/domain-key
+    };
+
+    // ---------- helpers ----------
+
+    // Strings become text nodes, so page titles and URLs are never parsed as HTML.
+    function el(tag, attrs = {}, ...children) {
+      const node = document.createElement(tag);
+      for (const [key, value] of Object.entries(attrs)) {
+        if (value === undefined || value === null || value === false) continue;
+        if (key === "class") node.className = value;
+        else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+        else node.setAttribute(key, value);
+      }
+      for (const child of children.flat()) {
+        if (child === undefined || child === null || child === false) continue;
+        node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+      }
+      return node;
+    }
+
+    function externalLink(href, text) {
+      return el("a", { href, target: "_blank", rel: "noopener noreferrer nofollow" }, text);
+    }
+
+    async function postJson(path, body) {
+      let res;
+      try {
+        res = await fetch(path, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      } catch (err) {
+        return { ok: false, status: 0, data: { error: `Network error: ${err.message}` } };
+      }
+      const data = await res.json().catch(() => ({ error: `Request failed (HTTP ${res.status})` }));
+      return { ok: res.ok, status: res.status, data };
+    }
+
+    function showError(node, message) {
+      node.textContent = message || "";
+      node.hidden = !message;
+    }
+
+    function hostOf(url) {
+      try { return new URL(url).hostname; } catch { return ""; }
+    }
+
+    function saveVerified() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([...state.verified]));
+      renderVerified();
+      renderAllCards();
+    }
+
+    // ---------- step 1: check links ----------
+
+    const textarea = $("urls");
+
+    function parseLinks() {
+      return [...new Set(textarea.value.split(/\s+/).map((s) => s.trim()).filter(Boolean))];
+    }
+
+    function updateCount() {
+      const n = parseLinks().length;
+      $("count").textContent = `${n} / ${MAX_URLS} links`;
+      $("count").classList.toggle("over", n > MAX_URLS);
+    }
+
+    function verdictOf(r) {
+      if (r.pending) return { cls: "pending", label: "Checking…" };
+      if (r.error) return { cls: "err", label: "Error" };
+      const ok = r.engines.filter((e) => e.indexable).length;
+      if (ok === r.engines.length) return { cls: "ok", label: "Indexable" };
+      if (ok === 0) return { cls: "bad", label: "Not indexable" };
+      return { cls: "warn", label: "Partly indexable" };
+    }
+
+    function detailRows(r) {
+      const rows = [
+        ["HTTP status", String(r.status)],
+        ["Redirects", r.redirects.length ? r.redirects.map((h) => `${h.status} ${h.url}`).join("  →  ") + `  →  ${r.finalUrl}` : "None"],
+        ["Content type", r.contentType || "Unknown"],
+        ["X-Robots-Tag", r.xRobotsTag || "None"],
+        ["Meta robots", r.metaRobots.length ? r.metaRobots.map((m) => `${m.name}: ${m.content}`).join(" | ") : "None"],
+        ["Canonical", r.canonical || "None"],
+        ["robots.txt", r.robotsTxt.map((t) => `${t.origin}/robots.txt: ${t.error ? t.error : t.status === 200 ? "found" : `HTTP ${t.status} (no rules)`}`).join(" | ")],
+      ];
+      return rows.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]);
+    }
+
+    function submitControls(r) {
+      const bing = r.engines.find((e) => e.name === "Bing");
+      if (!bing || !bing.indexable) return null;
+      const host = hostOf(r.finalUrl);
+      const status = state.submits.get(r.finalUrl);
+
+      if (!state.verified.has(host)) {
+        return el("button", { type: "button", class: "link-button", onclick: () => startVerify(host) }, `Verify ${host} to submit`);
+      }
+      return el("button", {
+        type: "button",
+        class: "submit",
+        disabled: status?.pending ? "disabled" : null,
+        onclick: () => submitUrl(r.finalUrl),
+      }, status?.pending ? "Submitting…" : status?.ok ? "Submit again" : "Submit to Bing & Yandex");
+    }
+
+    function renderCard(r) {
+      const v = verdictOf(r);
+      const head = (...right) => el("div", { class: "card-head" }, el("span", { class: `pill ${v.cls}` }, v.label), el("div", { class: "target" }, ...right));
+
+      if (r.pending) {
+        return el("article", { class: `card ${v.cls}` }, head(el("div", { class: "page-url" }, r.input)));
+      }
+      if (r.error) {
+        return el("article", { class: `card ${v.cls}` },
+          head(el("div", { class: "page-url" }, r.url || r.input)),
+          el("p", { class: "message" }, r.error)
+        );
+      }
+
+      const submitStatus = state.submits.get(r.finalUrl);
+      return el("article", { class: `card ${v.cls}` },
+        head(
+          el("div", { class: "page-title" }, r.title || "(no title)"),
+          el("div", { class: "page-url" }, externalLink(r.finalUrl, r.finalUrl))
+        ),
+        el("ul", { class: "engines" },
+          r.engines.map((e) =>
+            el("li", { class: `engine ${e.indexable ? "ok" : "bad"}` },
+              el("span", { class: "name" }, e.name),
+              el("span", { class: "state" }, e.indexable ? "✓ Can index" : "✗ Blocked"),
+              e.issues.length ? el("ul", { class: "issues" }, e.issues.map((i) => el("li", {}, i))) : null
+            )
+          )
+        ),
+        r.warnings.length ? el("ul", { class: "warnings" }, r.warnings.map((w) => el("li", {}, w))) : null,
+        el("div", { class: "actions" },
+          submitControls(r),
+          externalLink(r.checkLinks.google, "Check in Google ↗"),
+          externalLink(r.checkLinks.bing, "Check in Bing ↗")
+        ),
+        submitStatus && !submitStatus.pending
+          ? el("p", { class: `submit-result ${submitStatus.ok ? "ok" : "bad"}`, role: "status" }, submitStatus.message)
+          : null,
+        el("details", {}, el("summary", {}, "Details"), el("dl", {}, detailRows(r)))
+      );
+    }
+
+    function renderCardAt(i) {
+      const node = $("results").children[i];
+      if (node) node.replaceWith(renderCard(state.results[i]));
+    }
+
+    function renderAllCards() {
+      $("results").replaceChildren(...state.results.map(renderCard));
+    }
+
+    function renderSummary() {
+      const list = state.results;
+      const pending = list.filter((r) => r.pending).length;
+      if (pending) {
+        $("summary").textContent = `Checking… ${list.length - pending} of ${list.length} done.`;
+        return;
+      }
+      const tally = { ok: 0, bad: 0, warn: 0, err: 0 };
+      for (const r of list) tally[verdictOf(r).cls]++;
+      const parts = [`${tally.ok} indexable`, `${tally.bad} not indexable`];
+      if (tally.warn) parts.push(`${tally.warn} partly indexable`);
+      if (tally.err) parts.push(`${tally.err} could not be checked`);
+      $("summary").textContent = `Checked ${list.length} link${list.length === 1 ? "" : "s"}: ${parts.join(", ")}.`;
+    }
+
+    async function checkOne(url) {
+      const { ok, status, data } = await postJson("/api/check", { url });
+      if (!ok) return { input: url, error: data.error || `Request failed (HTTP ${status})` };
+      return data;
+    }
+
+    $("checkForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const urls = parseLinks();
+      if (!urls.length) return showError($("checkError"), "Paste at least one link.");
+      if (urls.length > MAX_URLS) return showError($("checkError"), `You can check up to ${MAX_URLS} links at a time.`);
+      showError($("checkError"), "");
+
+      const btn = $("checkBtn");
+      btn.disabled = true;
+      btn.textContent = "Checking…";
+      state.results = urls.map((input) => ({ input, pending: true }));
+      state.submits.clear();
+      renderAllCards();
+      renderSummary();
+
+      // Check a few links at a time and show each result as soon as it arrives.
+      let next = 0;
+      const worker = async () => {
+        while (next < urls.length) {
+          const i = next++;
+          state.results[i] = await checkOne(urls[i]);
+          renderCardAt(i);
+          renderSummary();
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(CONCURRENCY, urls.length) }, worker));
+
+      btn.disabled = false;
+      btn.textContent = "Check links";
+    });
+
+    textarea.addEventListener("input", updateCount);
+
+    // ---------- submit ----------
+
+    function rerenderCardsFor(url) {
+      state.results.forEach((r, i) => { if (r.finalUrl === url) renderCardAt(i); });
+    }
+
+    async function submitUrl(url) {
+      state.submits.set(url, { pending: true });
+      rerenderCardsFor(url);
+
+      const { ok, status, data } = await postJson("/api/submit", { urls: [url] });
+      let message = data.message || data.error || `Request failed (HTTP ${status})`;
+      if (ok) message = `${message} (accepted by ${data.endpoint}, HTTP ${data.status})`;
+      if (status === 403) {
+        // The key file is gone: forget the domain in this browser.
+        state.verified.delete(hostOf(url));
+        saveVerified();
+      }
+      state.submits.set(url, { ok, message });
+      rerenderCardsFor(url);
+    }
+
+    // ---------- step 2: verify domain ----------
+
+    function renderVerified() {
+      const hosts = [...state.verified].sort();
+      $("verifiedBox").hidden = hosts.length === 0;
+      $("verifiedList").replaceChildren(...hosts.map((h) =>
+        el("span", { class: "chip" }, h,
+          el("button", { type: "button", "aria-label": `Remove ${h}`, title: "Remove", onclick: () => { state.verified.delete(h); saveVerified(); } }, "×")
+        )
+      ));
+    }
+
+    function setVerifyStatus(ok, message) {
+      const node = $("verifyStatus");
+      node.className = `status ${ok ? "ok" : "bad"}`;
+      node.textContent = message;
+    }
+
+    async function getKey(host) {
+      showError($("domainError"), "");
+      const btn = $("keyBtn");
+      btn.disabled = true;
+      const { ok, data } = await postJson("/api/domain-key", { host });
+      btn.disabled = false;
+      if (!ok) {
+        $("keyBox").hidden = true;
+        return showError($("domainError"), data.error);
+      }
+      state.key = data;
+      $("host").value = data.host;
+      $("keyFileName").textContent = data.fileName;
+      $("keyContent").textContent = data.content;
+      $("keyFileUrl").href = data.fileUrl;
+      $("keyFileUrl").textContent = data.fileUrl;
+      $("verifyStatus").textContent = "";
+      $("keyBox").hidden = false;
+      if (state.verified.has(data.host)) setVerifyStatus(true, `✓ ${data.host} is already verified in this browser.`);
+    }
+
+    function startVerify(host) {
+      $("host").value = host;
+      $("verifyPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+      getKey(host);
+    }
+
+    $("domainForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      getKey($("host").value);
+    });
+
+    $("downloadBtn").addEventListener("click", () => {
+      if (!state.key) return;
+      const blob = new Blob([state.key.content], { type: "text/plain" });
+      const a = el("a", { href: URL.createObjectURL(blob), download: state.key.fileName });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+
+    $("verifyBtn").addEventListener("click", async () => {
+      if (!state.key) return;
+      const btn = $("verifyBtn");
+      btn.disabled = true;
+      btn.textContent = "Verifying…";
+      const { ok, data } = await postJson("/api/verify", { host: state.key.host });
+      btn.disabled = false;
+      btn.textContent = "Verify";
+
+      if (ok && data.verified) {
+        state.verified.add(data.host);
+        saveVerified();
+        setVerifyStatus(true, `✓ ${data.host} is verified. You can now submit its indexable pages from the results above.`);
+      } else {
+        setVerifyStatus(false, `✗ Not verified. ${data.reason || data.error || ""}`);
+      }
+    });
+
+    renderVerified();
+  </script>
+</body>
+</html>

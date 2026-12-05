@@ -1,0 +1,6 @@
+name = "index-checker"
+pages_build_output_dir = "web"
+compatibility_date = "2026-12-01"
+
+# Secret (not stored here):
+#   INDEXNOW_KEY_SECRET  local: .dev.vars   production: npx wrangler pages secret put INDEXNOW_KEY_SECRET

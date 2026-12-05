@@ -1,12 +1,23 @@
 {
   "name": "indexer-mvp",
   "version": "1.0.0",
-  "main": "backlink.js",
+  "description": "Index Checker prototype: check if Google and Bing can index a link, and submit URLs of verified domains to IndexNow.",
+  "type": "module",
+  "private": true,
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "node scripts/dev-server.js",
+    "dev:wrangler": "wrangler pages dev",
+    "deploy": "wrangler pages deploy",
+    "test": "node --test",
+    "check": "node backlink.js"
+  },
+  "engines": {
+    "node": ">=18"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "description": ""
+  "devDependencies": {
+    "wrangler": "^4.171.0"
+  }
 }
