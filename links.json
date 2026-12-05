@@ -1,0 +1,11 @@
+{
+  "siteUrl": "https://testing-backlink.vercel.app",
+  "links": [
+    {
+      "slug": "vueling-spain-contact-guide",
+      "title": "Vueling Spain Contact Reference Guide (PDF)",
+      "description": "External PDF reference guide detailing contact and passenger inquiry information for Vueling in Spain.",
+      "targetUrl": "https://www.seguridadaerea.gob.es/sites/default/files/webform/consultas/_sid_/cmo-llamar-a-vueling-espaa-ysk-8.pdf"
+    }
+  ]
+}

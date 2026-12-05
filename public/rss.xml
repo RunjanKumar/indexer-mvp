@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<rss version="2.0">
+  <channel>
+    <title>Public Document Reference Archive</title>
+    <link>https://testing-backlink.vercel.app/</link>
+    <description>Latest PDF references</description>
+    <item>
+      <title>Vueling Spain Contact Reference Guide (PDF)</title>
+      <link>https://testing-backlink.vercel.app/guides/vueling-spain-contact-guide.html</link>
+      <description>External PDF reference guide detailing contact and passenger inquiry information for Vueling in Spain.</description>
+      <pubDate>Sun, 29 Nov 2026 09:50:46 GMT</pubDate>
+    </item>
+  </channel>
+</rss>
