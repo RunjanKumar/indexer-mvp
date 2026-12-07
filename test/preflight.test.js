@@ -7,6 +7,7 @@ import {
   extractCanonical,
   extractCanonicalHeader,
   extractTitle,
+  extractDescription,
   parseXRobotsTag,
   hasNoindex,
   readHead,
@@ -133,4 +134,16 @@ test("extractCanonicalHeader reads the Link header", () => {
 test("extractTitle trims whitespace and decodes entities", () => {
   assert.equal(extractTitle("<title>\n  Tom &amp; Jerry &#8211; Home \n</title>"), "Tom & Jerry – Home");
   assert.equal(extractTitle("<p>none</p>"), null);
+});
+
+test("extractDescription reads meta description and og:description", () => {
+  assert.equal(
+    extractDescription('<meta name="description" content="Helpful &amp; clear guide">'),
+    "Helpful & clear guide"
+  );
+  assert.equal(
+    extractDescription('<meta property="og:description" content="OG summary">'),
+    "OG summary"
+  );
+  assert.equal(extractDescription("<p>none</p>"), null);
 });

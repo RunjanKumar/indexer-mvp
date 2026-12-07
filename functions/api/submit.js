@@ -1,45 +1,77 @@
-// POST /api/submit  { urls: [...] }  ->  sends the URLs to IndexNow
-// Only works for a domain whose key file is live right now (checked on every call).
-import { normalizeInput } from "../../lib/preflight.js";
-import { normalizeHost, verifyOwnership } from "../../lib/ownership.js";
+// POST /api/submit  { url, title?, description? }
+// Skips domain ownership verification: for third-party links, creates a crawlable bridge page
+// on this site and (when running on a public URL) submits the bridge page to IndexNow.
+import { assertPublicUrl, normalizeInput } from "../../lib/preflight.js";
+import {
+  DEFAULT_INDEXNOW_KEY,
+  isPublicSite,
+  resolveSiteUrl,
+  saveBridge,
+} from "../../lib/bridge.js";
 import { submitToIndexNow } from "../../lib/indexnow.js";
-import { handle, json, readJson, requireSecret, HttpError } from "../../lib/http.js";
-
-const MAX_URLS = 100;
+import { handle, json, readJson, HttpError } from "../../lib/http.js";
 
 export const onRequestPost = handle(async ({ request, env }) => {
-  const secret = requireSecret(env);
-  const { urls } = await readJson(request);
-  if (!Array.isArray(urls) || !urls.length) throw new HttpError(400, "Send the links as { urls: [...] }.");
-  if (urls.length > MAX_URLS) throw new HttpError(400, `Up to ${MAX_URLS} links per submit.`);
+  const body = await readJson(request);
+  const rawUrl = typeof body.url === "string" ? body.url : Array.isArray(body.urls) ? body.urls[0] : "";
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) {
+    throw new HttpError(400, "Send a link as { url }.");
+  }
 
   let parsed;
   try {
-    parsed = [...new Set(urls.map((u) => normalizeInput(u).href))].map((href) => new URL(href));
+    parsed = normalizeInput(rawUrl);
+    assertPublicUrl(parsed.href);
   } catch (err) {
     throw new HttpError(400, err.message);
   }
 
-  const hosts = new Set(parsed.map((u) => u.hostname));
-  if (hosts.size !== 1) throw new HttpError(400, "All links in one submit must be on the same domain.");
+  const siteUrl = resolveSiteUrl(request.url, env);
+  const siteHost = new URL(siteUrl).hostname;
+  const publicSite = isPublicSite(siteUrl);
 
-  let host;
-  try {
-    host = normalizeHost([...hosts][0]);
-  } catch (err) {
-    throw new HttpError(400, err.message);
+  const isSameHost = publicSite && parsed.hostname === siteHost;
+  let bridge = null;
+  let submitUrl = parsed.href;
+
+  if (!isSameHost) {
+    bridge = await saveBridge(env, {
+      targetUrl: parsed.href,
+      title: body.title,
+      description: body.description,
+    });
+    submitUrl = `${siteUrl}/guides/${bridge.slug}`;
   }
 
-  const ownership = await verifyOwnership(host, secret);
-  if (!ownership.verified) {
-    return json({ ok: false, host, error: `${host} is not verified. ${ownership.reason}` }, 403);
+  if (!publicSite) {
+    return json({
+      ok: true,
+      mode: "local-preview",
+      targetUrl: parsed.href,
+      bridgeUrl: submitUrl,
+      slug: bridge?.slug || null,
+      message:
+        "Bridge page created locally. Deploy to a public domain (or set SITE_URL) to notify Bing & Yandex via IndexNow.",
+    });
   }
 
+  const key = String(env?.INDEXNOW_KEY || DEFAULT_INDEXNOW_KEY).trim();
   const result = await submitToIndexNow({
-    host,
-    key: ownership.key,
-    keyLocation: ownership.fileUrl,
-    urls: parsed.map((u) => u.href),
+    host: siteHost,
+    key,
+    keyLocation: `${siteUrl}/${key}.txt`,
+    urls: [submitUrl],
   });
-  return json({ host, count: parsed.length, ...result }, result.ok ? 200 : 502);
+
+  return json(
+    {
+      mode: "live",
+      host: siteHost,
+      targetUrl: parsed.href,
+      bridgeUrl: bridge ? submitUrl : null,
+      slug: bridge?.slug || null,
+      ...result,
+    },
+    result.ok ? 200 : 502
+  );
 });

@@ -2,5 +2,10 @@ name = "index-checker"
 pages_build_output_dir = "web"
 compatibility_date = "2026-12-01"
 
-# Secret (not stored here):
-#   INDEXNOW_KEY_SECRET  local: .dev.vars   production: npx wrangler pages secret put INDEXNOW_KEY_SECRET
+[[kv_namespaces]]
+binding = "BRIDGES"
+id = "fe38b4a2af394b91a227bd6e6b079e17"
+
+# Optional variables for production:
+#   SITE_URL = "https://index-checker.pages.dev"   # optional override for canonical/IndexNow host
+#   INDEXNOW_KEY = "0c1b29b2ff8c9957424e728e419f6fc3"  # defaults to key file in web/
